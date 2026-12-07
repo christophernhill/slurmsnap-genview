@@ -1,0 +1,25 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">What share of the cluster does each account and user hold, level by level?</p>
+<section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+<section class="card" id="card-tree"><h2>Association tree</h2>
+  <p class="muted small"><strong>Share</strong> and <strong>QOS</strong> are Slurm's values (<code>sacctmgr show assoc</code>). The other three columns are the site's arithmetic on <code>shares_raw</code>:
+  <strong>Level total</strong> = the sum of shares over the rows with the same parent (accounts and users together);
+  <strong>% of level</strong> = Share ÷ Level total;
+  <strong>% of cluster</strong> = the % of level values multiplied down the path from the root. The second bar is scaled to the largest % of cluster below the root.
+  An association for one partition is its own row, as it is in Slurm. Hover a name for the path and the exact numbers.</p>
+  <div class="filters tree-tools" id="tree-tools">
+    <button type="button" id="btn-expand">Expand all</button>
+    <button type="button" id="btn-collapse">Collapse all</button>
+    <label for="tree-q">Find account or user <input type="search" id="tree-q" placeholder="part of a name" autocomplete="off"></label>
+    <span class="muted small" id="tree-status" role="status"></span>
+  </div>
+  <div id="tree-notes"></div>
+  <div id="tree"></div>
+</section>
+<section class="card" id="card-flat"><h2>All associations (flat)</h2>
+  <p class="muted small">The same rows as one sortable table, with filters and CSV export. <code>path</code> is the chain of accounts from the root.</p>
+  <div id="table-flat"></div>
+</section>
+<section class="card" id="card-check"><h2>Check: % of level against sshare</h2><div id="check-norm"></div></section>
+{% endblock %}
