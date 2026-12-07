@@ -81,6 +81,8 @@ PAGES = [
       "reservations", "qos"], "partitions.js"),
     ("fairshare", "fairshare.html", "Fair Share & Accounts", ["sshare", "squeue", "sprio", "scontrol-config"],
      ["manifest", "sshare_accounts", "sshare_users", "sprio", "config", "derived_partition_queue", "derived_user_jobs"], "fairshare.js"),
+    ("shares", "shares.html", "Association Shares", ["sacctmgr-assoc", "sshare"],
+     ["manifest", "assoc_tree", "assoc_tree_rows"], "shares.js"),
     ("qos", "qos.html", "QOS & Limits", ["sacctmgr-qos", "sacctmgr-assoc", "scontrol-partition", "squeue"],
      ["manifest", "qos", "assoc", "partitions", "derived_usage_vs_limits"], "qos.js"),
     ("nodes", "nodes.html", "Nodes & Resources",
@@ -253,6 +255,161 @@ def decode_columnar(c: dict) -> list[dict]:
             for i, v in zip(col["i"], col["v"]):
                 rows[i][k] = v
     return rows
+
+
+# --------------------------------------------------------------------------- association share tree
+
+# Slurm's "Fairshare=parent" marker. How sacctmgr's JSON carries it is unverified (DESIGN_UPDATES entry J);
+# a share at or above this value is never summed.
+SHARES_PARENT_SENTINEL = 2147483647
+
+
+def assoc_tree_rows(assoc_rows: list[dict], qos_by_id: dict | None = None, norm_by_id: dict | None = None):
+    """The accounting tree with the site's share arithmetic (Association Shares page).
+
+    assoc_rows: one dict per association with cluster, assoc_id, item_no, account, user_name, partition,
+    parent_account, shares_raw (core.latest_sacctmgr_assoc), in any order.
+    qos_by_id: {assoc_id: [qos names in ord order]}; norm_by_id: {assoc_id: sshare shares_normalized}.
+
+    Parent of an account row: the account row of the same cluster named by parent_account. Parent of a user row:
+    the account row of the same cluster with the same account. A row with neither is a root. Depth is unbounded.
+    level_total = sum of shares_raw over the rows sharing a parent (roots: over the roots of the cluster);
+    local_frac = shares_raw / level_total; global_frac = product of local_frac from the root down.
+    A NULL share (or the "parent" sentinel) is never read as a number: its sibling group has no total, and every
+    fraction in that group and below it is None.
+
+    Returns (rows in depth-first order with siblings by item_no, qos_lists, summary)."""
+    qos_by_id = qos_by_id or {}
+    norm_by_id = norm_by_id or {}
+    src = sorted(assoc_rows, key=lambda r: (r.get("item_no") is None, r.get("item_no") or 0, r.get("assoc_id") or 0))
+    nodes = []
+    acct_index: dict[tuple, dict] = {}
+    duplicate_accounts = 0
+    for r in src:
+        sh = r.get("shares_raw")
+        n = {"id": r["assoc_id"], "cluster": r.get("cluster"), "account": r.get("account"), "user": r.get("user_name"),
+             "partition": r.get("partition"), "parent_account": r.get("parent_account"), "shares_raw": sh,
+             "parent_share": sh is not None and sh >= SHARES_PARENT_SENTINEL, "kids": [], "up": None}
+        n["valid"] = sh is not None and not n["parent_share"]
+        nodes.append(n)
+        if n["user"] is None:
+            key = (n["cluster"], n["account"])
+            if key in acct_index:
+                duplicate_accounts += 1
+            else:
+                acct_index[key] = n
+    unresolved = 0
+    for n in nodes:
+        if n["user"] is not None:
+            par = acct_index.get((n["cluster"], n["account"]))
+            if par is None:
+                unresolved += 1
+        elif n["parent_account"] is not None:
+            par = acct_index.get((n["cluster"], n["parent_account"]))
+            if par is None or par is n:
+                par = None
+                unresolved += 1
+        else:
+            par = None
+        n["up"] = par
+        if par is not None:
+            par["kids"].append(n)
+    roots = [n for n in nodes if n["up"] is None]
+
+    def group_total(group):
+        return sum(g["shares_raw"] for g in group) if all(g["valid"] for g in group) else None
+
+    def place(n, depth, total, parent_global):
+        n["depth"] = depth
+        n["level_total"] = total
+        if total is None or not n["valid"]:
+            n["local_frac"] = None
+        else:
+            n["local_frac"] = (n["shares_raw"] / total) if total else 0.0
+        n["global_frac"] = None if (n["local_frac"] is None or parent_global is None) else parent_global * n["local_frac"]
+
+    order = []
+    seen = set()
+
+    def walk(start):
+        stack = [start]
+        while stack:
+            n = stack.pop()
+            if id(n) in seen:
+                continue
+            seen.add(id(n))
+            order.append(n)
+            total = group_total(n["kids"])
+            for k in n["kids"]:
+                place(k, n["depth"] + 1, total, n["global_frac"])
+            stack.extend(reversed(n["kids"]))
+
+    root_groups: dict = {}
+    for n in roots:
+        root_groups.setdefault(n["cluster"], []).append(n)
+    for group in root_groups.values():
+        total = group_total(group)
+        for n in group:
+            place(n, 0, total, 1.0)
+    for n in roots:
+        walk(n)
+    # rows on a parent cycle are reachable from no root: break each cycle at its first row and show it as a root
+    cycles = 0
+    for n in nodes:
+        if id(n) not in seen:
+            cycles += 1
+            n["up"]["kids"].remove(n)
+            n["up"] = None
+            roots.append(n)
+            place(n, 0, group_total([n]), 1.0)
+            walk(n)
+    for n in reversed(order):  # children come after their parent in depth-first order
+        n["n_users"] = sum(1 if k["user"] is not None else k["n_users"] for k in n["kids"])
+
+    qos_lists: list[list] = []
+    qos_index: dict[tuple, int] = {}
+    rows = []
+    groups_checked = groups_bad = 0
+    norm_joinable = norm_agree = 0
+    for n in order:
+        ql = tuple(qos_by_id.get(n["id"]) or ())
+        qi = qos_index.get(ql)
+        if qi is None:
+            qi = qos_index[ql] = len(qos_lists)
+            qos_lists.append(list(ql))
+        norm = norm_by_id.get(n["id"])
+        if n["up"] is not None and norm is not None and n["local_frac"] is not None:
+            norm_joinable += 1
+            norm_agree += abs(n["local_frac"] - norm) < 1e-6
+        if n["kids"]:
+            total = group_total(n["kids"])
+            if total:
+                groups_checked += 1
+                groups_bad += abs(sum(k["local_frac"] for k in n["kids"]) - 1.0) > 1e-9
+        o = {"id": n["id"], "parent": n["up"]["id"] if n["up"] is not None else None, "depth": n["depth"],
+             "account": n["account"], "user": n["user"], "partition": n["partition"], "shares_raw": n["shares_raw"],
+             "level_total": n["level_total"], "local_frac": n["local_frac"], "global_frac": n["global_frac"],
+             "n_users": n["n_users"] if n["user"] is None else None, "qos": qi, "norm_sshare": norm,
+             "parent_share": True if n["parent_share"] else None}
+        rows.append({k: v for k, v in o.items() if v is not None})
+
+    top = [k for n in roots for k in n["kids"]] or roots
+    below = [n["global_frac"] for n in order if n["depth"] >= 1 and n["global_frac"] is not None]
+    clusters = sorted({n["cluster"] for n in nodes if n["cluster"] is not None})
+    summary = {
+        "clusters": clusters, "associations": len(nodes),
+        "accounts": sum(1 for n in nodes if n["user"] is None), "users": sum(1 for n in nodes if n["user"] is not None),
+        "roots": len(roots), "roots_per_cluster_ok": all(len(g) == 1 for g in root_groups.values()) and cycles == 0,
+        "top_level_shares": group_total(top) if top else None,
+        "max_global": max(below) if below else 1.0, "max_depth": max((n["depth"] for n in order), default=0),
+        "null_shares": sum(1 for n in nodes if n["shares_raw"] is None),
+        "parent_shares": sum(1 for n in nodes if n["parent_share"]),
+        "partition_scoped": sum(1 for n in nodes if n["partition"] is not None),
+        "unresolved_parents": unresolved, "duplicate_accounts": duplicate_accounts, "cycles": cycles,
+        "groups_checked": groups_checked, "groups_bad": groups_bad,
+        "norm_joinable": norm_joinable, "norm_agree": norm_agree, "norm_available": bool(norm_by_id),
+    }
+    return rows, qos_lists, summary
 
 
 # --------------------------------------------------------------------------- checks
@@ -675,6 +832,29 @@ class Builder:
                 if r[0] in limited:
                     by_id[r[0]].setdefault("qos_list", []).append(r[1])
         self.extracts["assoc"] = out
+
+    def extract_assoc_tree(self):
+        """Association Shares page: the accounting tree with the site's share arithmetic (assoc_tree_rows).
+        sshare's shares_normalized rides along as its own column for the cross-check; the sources are not merged."""
+        st = self.st
+        rows, qos_lists, summary = [], [], None
+        if self.has("sacctmgr-assoc"):
+            assoc = st.rows("SELECT cluster, assoc_id, item_no, account, user_name, partition, parent_account, shares_raw "
+                            "FROM core.latest_sacctmgr_assoc ORDER BY item_no")
+            qos_by_id: dict = {}
+            for aid, q in st.scalar_rows("SELECT assoc_id, qos FROM core.latest_sacctmgr_assoc_qos ORDER BY assoc_id, ord"):
+                qos_by_id.setdefault(aid, []).append(q)
+            norm_by_id = {}
+            if self.has("sshare"):
+                norm_by_id = {r[0]: r[1] for r in st.scalar_rows(
+                    "SELECT a.assoc_id, s.shares_normalized FROM core.latest_sacctmgr_assoc a "
+                    "JOIN core.latest_sshare_share s ON s.cluster = a.cluster AND s.assoc_id = a.assoc_id "
+                    "WHERE s.shares_normalized IS NOT NULL")}
+            rows, qos_lists, summary = assoc_tree_rows(assoc, qos_by_id, norm_by_id)
+        self.assoc_tree_summary = summary
+        self.extracts["assoc_tree"] = {"present": self.has("sacctmgr-assoc"), "captured_at": self.cap("sacctmgr-assoc"),
+                                       "sshare_present": self.has("sshare"), "qos_lists": qos_lists, "summary": summary}
+        self.extracts["assoc_tree_rows"] = rows
 
     def extract_qos(self):
         st = self.st
@@ -1323,6 +1503,21 @@ class Builder:
             coll = sum(1 for j in self.jobs if j.get("sc_is_collapsed_record"))
             none = len(self.jobs) - direct - coll
             c.add("squeue rows joined to one scontrol record", none == 0, f"{len(self.jobs)} rows: {direct} direct, {coll} via collapsed array record, {none} unmatched")
+        # 9. association share tree (Association Shares page, DESIGN_UPDATES entry J)
+        t = getattr(self, "assoc_tree_summary", None)
+        if t:
+            closed = t["roots_per_cluster_ok"] and not t["unresolved_parents"] and not t["duplicate_accounts"] and not t["cycles"]
+            c.add("association tree closed", closed,
+                  f"{t['associations']} associations, {t['roots']} root(s) in {len(t['clusters'])} cluster(s), max depth {t['max_depth']}; "
+                  f"{t['unresolved_parents']} unresolved parents, {t['duplicate_accounts']} duplicate account rows, {t['cycles']} cycles")
+            c.add("share fractions sum to 1 per sibling group", t["groups_bad"] == 0,
+                  f"{t['groups_checked'] - t['groups_bad']}/{t['groups_checked']} sibling groups; "
+                  f"{t['null_shares']} NULL shares, {t['parent_shares']} 'parent' shares left out of the arithmetic")
+            if t["norm_available"]:
+                c.add("site % of level = sshare shares_normalized", t["norm_joinable"] == t["norm_agree"],
+                      f"{t['norm_agree']}/{t['norm_joinable']} joinable non-root associations agree")
+            else:
+                c.add("site % of level = sshare shares_normalized", None, "sshare absent; skipped")
         self.manifest["checks"] = self.checks.items
 
     # ---- output ---------------------------------------------------------------
@@ -1404,6 +1599,7 @@ class Builder:
         self.extract_sprio()
         self.extract_sshare()
         self.extract_assoc()
+        self.extract_assoc_tree()
         self.extract_qos()
         self.extract_partitions()
         self.extract_nodes()
