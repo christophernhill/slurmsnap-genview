@@ -1,6 +1,8 @@
 # Development plan: add an "Association Shares" page to the slurmsnap analysis site
 
-Written 2026-12-07. Status: **planned, nothing implemented**.
+Written 2026-12-07. Status: **implemented 2026-12-07**; see `docs/DESIGN_UPDATES.md` entry J for what was
+built and where it differs from this plan (two data files instead of one, redraw-from-data rendering
+with a 4 000-row cap, one extra synthetic test). The upstream items of §3 remain open and optional.
 
 This plan is for an agent or a person starting with no prior context. It says what to build, why,
 what was already checked against the example store, every file to change, and how to verify the

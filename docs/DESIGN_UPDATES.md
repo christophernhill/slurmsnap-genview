@@ -306,6 +306,87 @@ in the store was matched against every tracked file; the tracked tree was checke
 built output and absolute local paths; the 12 tests pass with the store present and skip in a fresh
 clone.
 
+## 2026-12-07 — Association Shares page (new page; extends §5 and §6)
+
+Plan: `docs/development_plans/add_slurms_shares_view_2026-12-07/PLAN.md`. The page carries the
+information of a separate one-file report that parsed the text of
+`sacctmgr -P show associations tree format=cluster,account,user,share,qos`; here it is built from the
+store alone (`core.latest_sacctmgr_assoc`, `core.latest_sacctmgr_assoc_qos`). No upstream change was
+needed: the association JSON the capture already collects is a superset of those five text columns.
+
+**J1. The page.** `shares.html`, "Association Shares", eleventh page, placed after Fair Share in the
+navbar. Sources: `sacctmgr-assoc`, `sshare`. Sections: four headline tiles (cluster, account rows,
+user associations, top-level shares); a collapsible tree table of every association with the columns
+association, type (root / account / user), partition, share, level total, % of level, % of cluster,
+QOS; the same rows as a flat `SV.table` with a `path` column, filters and CSV; a check card. The
+tree opens with the root expanded and deeper levels closed; Expand all, Collapse all and a name
+search (matching rows plus their ancestors) are above it; the opened rows and the search text are in
+the URL hash (`open`, `q`). The Fair Share page links to it under its Accounts table.
+
+**J2. Derived metric: association share arithmetic** (an addition to §6; labelled as site arithmetic
+on the page). Implemented by the pure function `assoc_tree_rows` in `build_site.py`:
+
+- parent of an account row = the account row (`user_name` NULL) of the same cluster whose `account`
+  equals its `parent_account`; parent of a user row = the account row of the same cluster with the
+  same `account`; a row with neither is a root. `lineage` is not parsed. Depth is not limited.
+- level total = sum of `shares_raw` over the rows with the same parent (roots: over the roots of
+  the cluster), accounts and users together;
+- % of level = `shares_raw` ÷ level total; % of cluster = the product of % of level from the root;
+- users below an account = user rows anywhere under it; siblings are ordered by `item_no`.
+
+**J3. Departures from the old report**, each deliberate:
+
+- *Partition column.* An association for one partition is its own row in Slurm (608 user rows in the
+  example; 3 (account, user) pairs have several rows). The text format shows them as identical
+  duplicate rows; the page shows the partition.
+- *A missing share is not a number.* The old report read an empty share as 1. The catalog says a NULL
+  `shares_raw` means "not in this file", so the page leaves it NULL: that sibling group has no level
+  total, and every percentage in the group and below it is NULL, shown with the reason on hover.
+- *`Fairshare=parent`.* The text prints the word `parent`; how the JSON carries it is **unverified**,
+  because the example store has no such row (every share is 1). The build treats
+  `shares_raw ≥ 2147483647` as that marker: shown as "parent", left out of the arithmetic like a
+  NULL, and counted in a page note. This is a guess at the sentinel, to be confirmed on a cluster
+  that uses the setting; the proper fix is a typed column upstream (plan §3.1).
+- *Capture time, not generation time.* The footer lists the source files with `file_id` and
+  `captured_at`, as on every page.
+- *Only visible rows are in the DOM.* The tree is redrawn from the data on each expand, collapse or
+  search, and a redraw of more than 4 000 rows stops there with a "show the remaining N rows" button.
+  Drawing all 11 717 rows of the example takes 0.2–0.3 s in the three browser engines.
+- *Bad trees degrade.* An unresolved parent or a parent cycle makes the affected row a root, is
+  counted in a page note and fails the build check below; it does not stop the build.
+
+**J4. Build checks** (printed, in the manifest and on `config.html`):
+
+| Check | Example store |
+|---|---|
+| association tree closed (one root per cluster, every parent resolves, no duplicate account row, no cycle) | 11 717 associations, 1 root, deepest level 2 |
+| share fractions sum to 1 per sibling group | 46 of 46 groups |
+| site % of level = sshare `shares_normalized`, joined on `cluster` + `assoc_id`, root rows left out | 11 716 of 11 716 |
+
+The root is left out of the third check because the two sources define it differently: the site
+gives the root 100 % of its level, sshare prints 0. `shares_normalized` is shown in its own column of
+the flat table; the sources are not merged.
+
+**J5. Data files.** `data/assoc_tree.js` (presence, capture time, the 57 distinct QOS lists, summary)
+and `data/assoc_tree_rows.js` (one row per association, column-encoded, 1.0 MiB). Site total 26.7 MiB.
+
+**J6. Tests.** Five added, 17 in all. Three need no store and run in a fresh clone: a hand-worked tree
+five levels deep with unequal shares, a user directly under the root and a partition-scoped
+duplicate; NULL and sentinel shares with an unresolved parent; a parent cycle and two clusters. Two
+need the example store: the extract against the row counts and the three checks, and a build with
+`sacctmgr-assoc` marked failed. The deep tree and the example extract are also compared row by row
+with an independent port of the old report's parser and arithmetic kept in the test file. The
+module-level skip became a per-test `needs_store` marker so the synthetic tests always run.
+
+Verification: build with all checks ok; 17 tests pass; the real old script, run on the store's
+associations exported as sacctmgr tree text in a scratch directory, gave the same share, level
+total, both fractions, user count and QOS on all 11 717 rows and the same three summary numbers; in
+Chrome, Firefox and WebKit, light and dark, from `file://`: zero console errors and zero non-file
+requests, expanding an account adds exactly its child rows, Expand all and Collapse all, a search
+shows the matching rows with their ancestors, the hash restores the view, the flat table sorts,
+filters and exports CSV; the degraded build shows the absent-source note; all eleven pages reloaded
+with zero console errors; screenshots read in both colour schemes.
+
 ## Builder-brief items (BUILDER_PROMPT.md) and how they stand
 
 | Brief item | Status |
