@@ -1,0 +1,14 @@
+# Slurm snapshot stores and the site built from them hold real user data: never commit
+*.duckdb
+*.duckdb.wal
+/site/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Misc
+.DS_Store
+*.tgz
