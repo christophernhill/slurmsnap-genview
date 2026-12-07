@@ -1,0 +1,18 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">What capacity exists, what is unavailable and why, and why do idle nodes not absorb the pending work?</p>
+<section class="card" id="node-detail" hidden></section>
+<div class="cards">
+  <section class="card"><h2>State × flags</h2><div id="table-state-matrix"></div></section>
+  <section class="card"><h2>GPU supply vs pending demand by type</h2>
+    <p class="muted small">Configured / allocated / free from <code>scontrol show node</code> CfgTRES and AllocTRES; pending demand from <code>scontrol show job</code> TRES per node/job/task (§6.8). Demand on the generic type <code>gpu</code> can be satisfied by any model and is its own row.</p>
+    <div class="chart" id="chart-gpu"></div><div id="table-gpu"></div></section>
+</div>
+<section class="card"><h2>Drained, down, not responding</h2><div id="table-drained"></div></section>
+<section class="card"><h2>Idle but unused</h2>
+  <p class="muted small" id="idle-caption"></p>
+  <div id="table-idle-groups"></div>
+</section>
+<section class="card"><h2>Reservations</h2><div class="chart tall" id="chart-resv"></div><div id="table-resv"></div></section>
+<section class="card"><h2>Nodes</h2><div id="table-nodes"></div></section>
+{% endblock %}

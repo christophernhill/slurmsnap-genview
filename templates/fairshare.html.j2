@@ -1,0 +1,29 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">Who has used the cluster, what shares do they hold, and how does that become the fair-share factor?</p>
+<details class="card explain" open><summary>Fair Tree in four sentences</summary><div id="explain-body"></div></details>
+<div class="cards">
+  <section class="card"><h2>Account usage (treemap of <code>usage_raw</code>)</h2><p class="muted small">Depth-1 accounts; size = raw usage (billing-TRES-seconds, decayed); label = share of the total. One hue, darker = larger.</p><div class="chart tall" id="chart-treemap"></div></section>
+  <section class="card"><h2>Accounts</h2><div id="table-accounts"></div></section>
+</div>
+<section class="card" id="card-users"><h2 id="users-title">Users of the selected account</h2>
+  <p class="muted small">Each dot is one user of the account: how much of the cluster they have used recently (left to right) against the fair-share factor Slurm gives them in return (bottom to top). Bigger dots have more pending jobs. <button type="button" class="chip" id="users-help-btn" aria-expanded="false">? What am I looking at</button></p>
+  <details class="notice info small" id="users-help"><summary>How to read this chart</summary><div id="users-help-body"></div></details>
+  <section class="filters" id="users-filters" aria-label="User filters">
+    <div class="field"><span>Users with jobs in partitions</span><div id="uf-partition"></div></div>
+    <div class="field"><span>… with QOS</span><div id="uf-qos"></div></div>
+    <div class="field"><span>User names</span><div id="uf-names"></div></div>
+    <label>Users <select id="uf-jobs"><option value="">all users of the account</option><option value="any">with any job in squeue</option><option value="pending">with pending jobs</option><option value="running">with running jobs</option></select></label>
+    <label>Jobs counted <select id="uf-view"><option value="both">running and pending</option><option value="running">only running</option><option value="pending">only pending</option></select></label>
+    <label>Y axis <select id="uf-y"></select></label>
+    <label style="flex-direction:row;align-items:center;gap:0.3rem"><input type="checkbox" id="uf-logy"> log y</label>
+    <span class="muted small" style="flex-basis:100%">Pick several values per box (▾ lists the choices, Enter adds, × removes, <code>*</code> is a wildcard); an empty box means any. The chart shows exactly the rows of the table below, so the table's column filters narrow the chart too. Dot size = jobs counted.</span>
+  </section>
+  <div class="chart" id="chart-users"></div><div id="table-users"></div>
+</section>
+<div class="cards">
+  <section class="card"><h2>Users with pending jobs: fair_share</h2><div class="chart" id="chart-fs-hist"></div><div id="table-fs-hist"></div></section>
+  <section class="card"><h2>Users with pending jobs: fair_share_weighted (sprio)</h2><div class="chart" id="chart-fsw-hist"></div><div id="table-fsw-hist"></div></section>
+</div>
+<section class="card" id="card-check"><h2>Check: sprio fair_share_normalized = sshare fair_share</h2><div id="check-fs"></div></section>
+{% endblock %}

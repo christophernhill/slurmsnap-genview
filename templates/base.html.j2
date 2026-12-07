@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ page_title }} · {{ m.cluster }} · slurmsnap</title>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/plotly.min.js"></script>
+<script src="assets/site.js"></script>
+{% for d in data_files %}
+<script src="data/{{ d }}.js"></script>
+{% endfor %}
+</head>
+<body data-page="{{ slug }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="navbar">
+  <a class="brand" href="index.html">slurmsnap</a>
+  <span class="cluster">{{ m.cluster }} · Slurm {{ m.slurm_version }}</span>
+  <span class="cap muted">squeue captured <span class="ts" data-ts="{{ m.capture_ref }}">{{ m.capture_ref|ts }}</span></span>
+  <span class="spacer"></span>
+  <label class="tz-toggle"><span class="muted">time</span>
+    <button type="button" id="tz-utc" class="tz on" aria-pressed="true">UTC</button><button type="button" id="tz-local" class="tz" aria-pressed="false">local</button>
+  </label>
+</header>
+<nav class="tabs" aria-label="Pages">
+{% for p in nav %}
+  <a href="{{ p.file }}"{% if p.slug == slug %} aria-current="page"{% endif %}>{{ p.title }}</a>
+{% endfor %}
+</nav>
+<main id="main">
+<h1>{{ page_title }}</h1>
+{% if absent_used %}
+<div class="notice degraded" role="status">
+  <strong>Degraded page.</strong> Source{{ 's' if absent_used|length > 1 else '' }} absent in this store: <code>{{ absent_used|join('</code>, <code>')|safe }}</code>.
+  Sections that need {{ 'them' if absent_used|length > 1 else 'it' }} show a note instead of data. See <a href="config.html#files">the file list</a>.
+</div>
+{% endif %}
+{% if partial_used %}
+<div class="notice" role="status">
+  <strong>Partial source{{ 's' if partial_used|length > 1 else '' }}:</strong> <code>{{ partial_used|join('</code>, <code>')|safe }}</code> loaded with at least one error-severity issue; rows may be missing. <a href="config.html#issues">Issues</a>.
+</div>
+{% endif %}
+{% block main %}{% endblock %}
+</main>
+<footer>
+  <div><strong>Sources used by this page</strong> (<code>file_id</code>, <code>captured_at</code>):
+  <ul class="sources">
+  {% for s in sources_used %}
+    <li><code>{{ s.source }}</code>{% if s.present %} · file {{ s.file_id }} · <span class="ts" data-ts="{{ s.captured_at }}">{{ s.captured_at|ts }}</span>{% if s.partial %} · <em>partial</em>{% endif %}{% if s.issues %} · {{ s.issues }} issue(s){% endif %}{% else %} · <em>absent</em>{% if s.unusable %} (file {{ s.file_id }} is {{ s.status }}){% endif %}{% endif %}</li>
+  {% endfor %}
+  </ul></div>
+  <div class="muted">Store schema {{ m.schema_version }} · bundle {{ m.bundle.name }} · captured {{ m.capture_first|ts }} .. {{ m.capture_last|ts }} · site built <span class="ts" data-ts="{{ m.build_time }}">{{ m.build_time|ts }}</span> · Plotly.js {{ m.plotly_version }}.
+  Every derived number on this site is the site's own arithmetic on the snapshot, with its inputs shown; none is Slurm's verdict.</div>
+</footer>
+<script src="assets/{{ page_script }}"></script>
+</body>
+</html>

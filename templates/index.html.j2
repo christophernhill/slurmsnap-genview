@@ -1,0 +1,24 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">What is this snapshot, and what is the state of the cluster and the queue right now?</p>
+<section class="strip" id="provenance">
+  <div><span class="eyebrow">Cluster</span><div>{{ m.cluster }}</div></div>
+  <div><span class="eyebrow">Slurm</span><div>{{ m.slurm_version }}</div></div>
+  <div><span class="eyebrow">Store schema</span><div>{{ m.schema_version }}</div></div>
+  <div><span class="eyebrow">Capture window</span><div><span class="ts" data-ts="{{ m.capture_first }}">{{ m.capture_first|ts }}</span> → <span class="ts" data-ts="{{ m.capture_last }}">{{ m.capture_last|ts }}</span></div></div>
+  <div><span class="eyebrow">Files</span><div>{{ files.files|length }} · absent {{ m.absent_sources|length }} · partial {{ m.partial_sources|length }} · issues {{ m.issue_count }} · <a href="config.html#files">details</a></div></div>
+</section>
+<section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+<div class="cards">
+  <section class="card" id="card-state"><h2>Queue by state</h2><div class="chart" id="chart-state"></div><div id="table-state"></div></section>
+  <section class="card" id="card-reason"><h2>Pending by reason</h2><div class="chart" id="chart-reason"></div><div id="table-reason"></div></section>
+</div>
+<section class="card" id="card-capacity"><h2>Capacity</h2>
+  <p class="muted small">Allocated / available / unavailable per §6.7: a node is unavailable when its state is DOWN or UNKNOWN or it carries DRAIN or NOT_RESPONDING. Nodes with RESERVED or PLANNED flags are usable and shown as a hatched part of "available". Node source: <code>scontrol show node</code>.</p>
+  <div id="capacity"></div>
+</section>
+<div class="cards">
+  <section class="card" id="card-weights"><h2>Priority weights</h2><div class="chart" id="chart-weights"></div><div id="weights-text"></div><p class="small"><a href="priority.html">Priority Explorer →</a></p></section>
+  <section class="card" id="card-top"><h2>Top partitions by pending jobs</h2><p class="muted small">A job listing several partitions is counted once per listed partition here.</p><div id="table-top-partitions"></div><p class="small"><a href="partitions.html">All partitions →</a></p></section>
+</div>
+{% endblock %}

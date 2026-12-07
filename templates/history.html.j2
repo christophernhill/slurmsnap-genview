@@ -1,0 +1,21 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">In the sacct window, how long did jobs wait, how did they end, and what did they use?</p>
+<section class="strip" id="banner"></section>
+<section class="card"><h2>Wait time (start − eligible, started jobs only)</h2>
+  <div class="multiples" id="charts-wait"></div><div id="table-wait"></div>
+</section>
+<div class="cards">
+  <section class="card"><h2>Outcomes by partition</h2><div class="chart" id="chart-outcomes"></div><div id="table-outcomes"></div></section>
+  <section class="card"><h2>Exit codes</h2><div id="table-exit"></div></section>
+</div>
+<div class="cards">
+  <section class="card"><h2>TIMEOUT jobs vs time limit</h2><div id="table-timeout"></div></section>
+  <section class="card"><h2>OUT_OF_MEMORY jobs: max RSS vs requested memory</h2><div id="table-oom"></div></section>
+</div>
+<div class="cards">
+  <section class="card"><h2>Requested vs allocated TRES</h2><div class="chart" id="chart-reqalloc"></div><div id="table-reqalloc"></div></section>
+  <section class="card"><h2>Memory efficiency (finished jobs)</h2><p class="muted small">Step maximum <code>max_rss_bytes</code> over requested memory (<code>min_memory_bytes</code> × nodes when per node). Store recipe 11.</p><div class="chart" id="chart-memeff"></div><div id="table-memeff"></div></section>
+</div>
+<section class="card"><h2>Jobs in the window</h2><div id="table-sacct"></div></section>
+{% endblock %}

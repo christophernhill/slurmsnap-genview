@@ -1,0 +1,12 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">Why is this job in the state it is in, and what would have to change?</p>
+<section class="filters" id="search-row">
+  <label>Job <input id="search" placeholder="job_ref (1234567_12), job_id, or user name" size="40" autofocus></label>
+  <button type="button" id="search-go">Open</button>
+  <span class="muted small" id="search-hint"></span>
+</section>
+<div id="picklist"></div>
+<article id="job-view"></article>
+<p class="muted small" id="caveats">Derived numbers on this page (ranks, usage against limits, fit checks) are the site's arithmetic on a snapshot whose files are seconds apart. Limits Slurm enforces that are not in the store (GrpTRESRunMins accounting, licenses, topology, reservation access rules) are not checked. Start estimates are Slurm's own backfill estimates and exist only for a minority of pending jobs.</p>
+{% endblock %}

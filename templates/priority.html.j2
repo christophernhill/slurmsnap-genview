@@ -1,0 +1,48 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">How is each pending job's priority composed, and which factor actually separates jobs in a partition?</p>
+<details class="card explain" id="explain" open>
+  <summary>How Slurm composes the priority (this cluster's weights filled in)</summary>
+  <div id="explain-body"></div>
+</details>
+<div id="sprio-absent" class="notice degraded" hidden><strong>sprio source absent in this store.</strong> The Priority Explorer needs the <code>sprio</code> file; this store's files are listed in <a href="config.html#files">Configuration & provenance</a>.</div>
+<section class="filters" id="filters" aria-label="Filters">
+  <div class="field"><span>Partitions</span><div id="f-partition"></div></div>
+  <div class="field"><span>Users</span><div id="f-user"></div></div>
+  <div class="field"><span>Accounts</span><div id="f-account"></div></div>
+  <div class="field"><span>QOS</span><div id="f-qos"></div></div>
+  <div class="field"><span>Reasons</span><div id="f-reason"></div></div>
+  <label>Job id <input id="f-job" placeholder="1234567" style="width:7rem"></label>
+  <label>Rows <select id="f-end"><option value="top">top N</option><option value="bottom">bottom N</option></select></label>
+  <label>N <input id="f-topn" type="number" value="40" min="1" max="5000" step="5" style="width:5.5rem"></label>
+  <label>Stride <input id="f-stride" type="number" value="1" min="1" max="500" step="1" style="width:4.5rem" title="keep every k-th row of the selected N (1 = all)"></label>
+  <button type="button" id="f-clear">Clear</button>
+  <span class="muted small" style="flex-basis:100%">Pick several values in one box (type or choose, Enter adds, × removes); a box left empty means any. A value with <code>*</code> is a wildcard: <code>p_*</code> matches every partition starting with mit_. Several boxes combine with AND; values inside one box with OR.</span>
+</section>
+<section class="card" id="card-stack"><h2 id="stack-title">Weighted factors, top jobs of the selected partition</h2>
+  <p class="muted small">Segments in fixed factor order (partition, qos, fair share, age, job size, assoc, site); <code>nice</code> drawn as a negative gray segment. Hover shows weighted and normalized values, user, account, QOS, reason and pending time. Bar total = sprio <code>priority</code> within rounding.</p>
+  <div class="sv-toolbar"><span>x axis</span><span class="tz-toggle"><button type="button" id="axis-auto" class="tz on" aria-pressed="true" title="axis fits the shown bars">auto</button><button type="button" id="axis-fixed" class="tz" aria-pressed="false" title="axis fixed to the highest priority in the whole snapshot, rounded up to a two-digit round number; survives filter changes">fixed</button></span><span id="axis-note" class="muted small"></span>
+    <label style="display:inline-flex;gap:0.4rem;align-items:center">cutoffs over <select id="stat-set"><option value="partition">the selected partition's eligible set</option><option value="filtered">the filtered rows</option><option value="all">all sprio rows in the snapshot</option></select></label><span id="stat-note" class="muted small"></span></div>
+  <div class="chart tall" id="chart-stack"></div><div id="table-stack"></div>
+</section>
+<details class="card explain" id="card-who">
+  <summary>Who has an sprio row · <span id="who-summary" class="muted" style="font-weight:400"></span></summary>
+  <p class="muted small">sprio lists only <em>eligible</em> pending jobs. Held jobs, jobs waiting on a dependency or a begin time, and array tasks beyond the throttle have no row. Counts are squeue pending rows; a pending array task counts when its <code>job_id</code> has an sprio row. <a href="queue.html#state=PENDING">Queue Explorer →</a></p>
+  <div id="who-has-row"></div>
+</details>
+<div class="cards">
+  <section class="card" id="card-sep"><h2 id="sep-title">What separates jobs here</h2>
+    <p class="muted small">For the selected partition's eligible set, each factor's share = (max − min of the weighted factor) ÷ (max − min of priority) (§6.3). Within one partition the partition factor is constant. A share above 1 means factors move in opposite directions. Site arithmetic, not Slurm's.</p>
+    <div class="chart" id="chart-sep"></div><div id="table-sep"></div>
+  </section>
+  <section class="card" id="card-scatter"><h2 id="scatter-title">Priority vs waiting time since eligible</h2>
+    <p class="muted small">One point per sprio row of the filtered set, colored by squeue reason (first eight reasons, then Other). Waiting time = capture − <code>eligible_at</code> (site arithmetic; squeue's PendingTime counts from submit and is in the table). Click a point to open the Inspector.</p>
+    <div class="chart" id="chart-scatter"></div><div id="table-scatter"></div>
+  </section>
+</div>
+<section class="card" id="card-dist"><h2 id="dist-title">Factor distributions (weighted units, filtered set)</h2><div id="charts-dist" class="multiples"></div><div id="table-dist"></div></section>
+<section class="card" id="card-full"><h2>All sprio rows (filtered)</h2>
+  <p class="muted small">One row per sprio row (job × partition). Rank is within the partition's eligible set. "Reconstructed" is the sum of the weighted columns minus nice; delta = priority − reconstructed; |delta| &gt; 2 is flagged. Est. start is the controller's backfill estimate (<code>scontrol_job.start_at</code>), NULL when Slurm has none.</p>
+  <div id="table-full"></div>
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">What are the partitions, how do they rank and preempt each other, and what is their queue and capacity?</p>
+<section class="card" id="card-tiers"><h2>Priority tiers</h2>
+  <p class="muted small" id="tier-text"></p>
+  <div id="tiers"></div>
+</section>
+<section class="card" id="card-table"><h2>Partitions</h2><div id="table-partitions"></div></section>
+<section class="card" id="card-detail"><h2 id="detail-title">Partition detail</h2><div id="detail"></div></section>
+{% endblock %}

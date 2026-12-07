@@ -1,0 +1,30 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">What is in the queue, broken down by any attribute?</p>
+<section class="filters" id="controls" aria-label="Pivot controls">
+  <label>Dimension A <select id="dimA"></select></label>
+  <label>Dimension B <select id="dimB"></select></label>
+  <label>Measure <select id="measure"></select></label>
+  <label>State <select id="f-state"><option value="PENDING">pending</option><option value="RUNNING">running</option><option value="">all</option></select></label>
+  <div class="field"><span>Partitions</span><div id="f-partition"></div></div>
+  <div class="field"><span>Users</span><div id="f-user"></div></div>
+  <div class="field"><span>Accounts</span><div id="f-account"></div></div>
+  <div class="field"><span>QOS</span><div id="f-qos"></div></div>
+  <div class="field"><span>Reasons</span><div id="f-reason"></div></div>
+  <button type="button" id="f-clear">Clear</button>
+  <span class="muted small" style="flex-basis:100%">Pick several values in one box (type or choose, Enter adds, × removes); empty means any; <code>*</code> is a wildcard (<code>p_*</code>). Boxes combine with AND, values inside a box with OR.</span>
+</section>
+<section class="card" id="card-pivot"><h2 id="pivot-title">Pivot</h2>
+  <p class="muted small">Jobs listing several partitions are counted once per listed partition when a dimension is partition; otherwise once. Memory is the squeue <code>MinMemory</code> request (bytes); GPUs are the <code>gres/gpu</code> item of the allocated/requested TRES; node·hours = node count × time limit.</p>
+  <div class="chart tall" id="chart-pivot"></div><div id="table-pivot"></div>
+</section>
+<div class="cards">
+  <section class="card"><h2 id="box-title">Waiting time by partition</h2><p class="muted small">Top 12 partitions by pending count; box per partition over pending jobs' waiting time since <code>eligible_at</code> (capture − eligible_at, site arithmetic; squeue's <code>PendingTime</code> counts from submit and is in the table). Jobs without an eligible_at (held, dependency) are left out of the boxes.</p><div class="chart" id="chart-pending-box"></div><div id="table-pending-box"></div></section>
+  <section class="card"><h2>Time limit, pending vs running</h2><p class="muted small">Two histograms with a shared x axis (hours).</p><div class="chart" id="chart-tl-hist"></div><div id="table-tl-hist"></div></section>
+</div>
+<section class="card"><h2 id="scatter-title">CPU vs memory request</h2><p class="muted small">Log–log, colored by state. Above 5 000 points the chart falls back to a density view.</p><div class="chart" id="chart-scatter"></div><div id="table-scatter"></div></section>
+<section class="card" id="card-jobs"><h2 id="jobs-title">Jobs (filtered)</h2>
+  <p class="muted small">Default columns shown; the column chooser offers every catalog column of <code>squeue_job</code> and the controller (<code>sc_</code>) fields. CSV export carries units in headers.</p>
+  <div id="table-jobs"></div>
+</section>
+{% endblock %}

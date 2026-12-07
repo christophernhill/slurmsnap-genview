@@ -1,0 +1,16 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<p class="lede">Which QOS exist, which limits do they carry, and who is at a limit?</p>
+<section class="card"><h2>QOS</h2><div id="table-qos"></div></section>
+<section class="card" id="card-binding"><h2>Where limits bind (MaxTRESPerUser)</h2>
+  <div class="notice small" id="method-note"></div>
+  <div id="table-binding"></div>
+</section>
+<section class="card" id="card-users"><h2 id="users-title">Users vs limits</h2>
+  <p class="muted small">Select a QOS: each user's running usage in that QOS scope against the MaxTRESPerUser limit for cpu, mem and gpu, with the user's pending jobs blocked on a <code>QOSMax*</code> reason.</p>
+  <label>QOS <select id="sel-qos"></select></label>
+  <div class="chart" id="chart-users"></div><div id="table-users"></div>
+</section>
+<section class="card"><h2>Partition → QOS matrix</h2><p class="muted small">Rows: partitions; columns: QOS allowed. A partition with <code>AllowQos=ALL</code> is a filled row. The partition's own QOS is marked ◆.</p><div id="matrix"></div></section>
+<section class="card"><h2>Association limits</h2><p class="muted small">Associations with a non-unlimited <code>max_jobs</code>, <code>grp_jobs</code>, <code>max_submit_jobs</code>, <code>max_wall_s</code> or GrpTRES, with the association's running / pending counts from squeue.</p><div id="table-assoc-limits"></div></section>
+{% endblock %}

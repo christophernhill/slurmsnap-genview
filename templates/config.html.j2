@@ -1,0 +1,65 @@
+{% extends "base.html.j2" %}
+{% block main %}
+<section class="card" id="pinned"><h2>Scheduling settings pinned</h2>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>Key</th><th>Value as printed</th><th>Typed</th></tr></thead><tbody>
+{% for r in config.pinned %}
+<tr><td class="key">{{ r.key }}</td><td>{% if r.missing %}<span class="muted">not in this file</span>{% else %}<code>{{ r.value_printed if r.value_printed is not none else '—' }}</code>{% endif %}</td>
+<td>{% if r.value_int is defined %}{{ r.value_int|num }}{% elif r.value_s is defined %}{{ r.value_s }} s{% elif r.value_bool is defined %}{{ r.value_bool }}{% elif r.value_bytes is defined %}{{ r.value_bytes|num }} bytes{% elif r.value_at is defined %}<span class="ts" data-ts="{{ r.value_at }}">{{ r.value_at|ts }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<h3>SchedulerParameters</h3>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>
+{% for p in config.scheduler_parameters %}{% set kv = p.split('=', 1) %}
+<tr><td class="key">{{ kv[0] }}</td><td>{{ kv[1] if kv|length > 1 else '(set)' }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+</section>
+<section class="card" id="full"><h2>Full configuration ({{ config.rows|length }} rows)</h2><div id="table-config"></div></section>
+<section class="card" id="files"><h2>Files (<code>meta.source_file</code>)</h2>
+<div class="table-wrap"><table class="sv-table"><thead><tr><th>file_id</th><th>source</th><th>captured_at</th><th>Slurm</th><th>exit</th><th>ingest</th><th>items</th><th>warning</th><th>issues</th><th>file</th></tr></thead><tbody>
+{% for f in files.files %}
+<tr><td class="key">{{ f.file_id }}</td><td><code>{{ f.source }}</code></td><td><span class="ts" data-ts="{{ f.captured_at }}">{{ f.captured_at|ts }}</span></td><td>{{ f.slurm_version }}</td><td>{{ f.exit_status }}</td><td>{{ f.ingest_status }}</td><td class="num">{{ f.item_count|num }}</td><td>{{ f.warning or '' }}</td><td class="num">{{ f.issue_count }}</td><td><code>{{ f.file_name }}</code></td></tr>
+{% endfor %}
+</tbody></table></div>
+<h3 id="issues">Parse issues ({{ files.issues|length }})</h3>
+{% if files.issue_codes %}
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>code</th><th>count</th><th>meaning (store §10)</th></tr></thead><tbody>
+{% for c in files.issue_codes %}<tr><td class="key">{{ c.code }}</td><td class="num">{{ c.count }}</td><td>{{ c.text }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div id="table-issues"></div>
+{% else %}<p class="muted">No parse issues: every file loaded cleanly.</p>{% endif %}
+<h3>Schema version (<code>meta.schema_version</code>)</h3>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>major</th><th>minor</th><th>migration</th><th>applied_at</th><th>note</th></tr></thead><tbody>
+{% for v in files.schema_version %}<tr><td>{{ v.major }}</td><td>{{ v.minor }}</td><td><code>{{ v.migration }}</code></td><td><span class="ts" data-ts="{{ v.applied_at }}">{{ v.applied_at|ts }}</span></td><td>{{ v.note }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h3>Ingest runs (<code>meta.ingest_run</code>)</h3>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>run</th><th>started</th><th>finished</th><th>tool</th><th>subcommand</th><th>arguments</th><th>outcome</th></tr></thead><tbody>
+{% for r in files.ingest_runs %}<tr><td>{{ r.run_id }}</td><td><span class="ts" data-ts="{{ r.started_at }}">{{ r.started_at|ts }}</span></td><td><span class="ts" data-ts="{{ r.finished_at }}">{{ r.finished_at|ts }}</span></td><td>{{ r.tool_version }}</td><td>{{ r.subcommand }}</td><td><code>{{ r.arguments }}</code></td><td>{{ r.outcome }}</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+<section class="card" id="checks"><h2>Build checks</h2>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>check</th><th>status</th><th>detail</th></tr></thead><tbody>
+{% for c in checks %}<tr><td>{{ c.name }}</td><td>{{ c.status }}</td><td>{{ c.detail }}</td></tr>{% endfor %}
+</tbody></table></div>
+<h3>Output sizes</h3>
+<div class="table-wrap"><table class="sv-table compact"><thead><tr><th>file</th><th class="num">bytes</th></tr></thead><tbody>
+{% for k, v in sizes.items()|sort(attribute=1, reverse=true) %}<tr><td><code>{{ k }}</code></td><td class="num">{{ v|num }}</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+<section class="card" id="how"><h2>How to read this site</h2>
+<ul>
+<li><strong>Time.</strong> Stored UTC is shown as UTC by default; the header toggle switches every timestamp to the local zone ({{ m.tz or 'the browser zone' }}). Every timestamp cell carries the other form on hover. Relative times ("pending for 8 h") are computed against the capture time of the source file, never against your clock.</li>
+<li><strong>Units.</strong> Bytes as GiB/TiB (1024-based); seconds as D-HH:MM:SS when ≥ 1 day, else HH:MM:SS; counts with thousands separators. Raw values on hover.</li>
+<li><strong>NULL and limits.</strong> "—" with the catalog's phrase on hover (not set, unlimited, not applicable, no estimate, not in this file, placeholder, any, blanked). A limit whose <code>_unlimited</code> partner is true renders ∞. NULL is never rendered as 0.</li>
+<li><strong>Array tasks.</strong> Identity is <code>job_ref</code> (<code>N_k</code>). A collapsed controller record is shown as <code>N[range]%throttle</code>; the Inspector says which record it is showing.</li>
+<li><strong>Multi-partition jobs.</strong> Counted once in cluster totals and once per listed partition in per-partition breakdowns; captions say so.</li>
+<li><strong>Source skew.</strong> Footers list the sources with <code>file_id</code> and <code>captured_at</code>. When two sources disagree about a job, the Inspector shows both with their capture times and does not pick one.</li>
+<li><strong>Derived numbers</strong> (ranks, reconstructed priority, usage vs limits, fit checks, capacity classes) are the site's arithmetic with inputs visible; they are not Slurm's verdict.</li>
+</ul>
+<h3>Store rules the builder followed (store §11)</h3>
+<ul>
+<li>Depends on <code>core</code> and <code>meta</code> only; reads the catalogs for units and NULL meanings; checks the major schema version (1) and refuses others; opens read-only; starts from the <code>latest_</code> views; joins on the shared columns with <code>cluster</code>; treats TIMESTAMP as UTC.</li>
+<li>Does not parse <code>raw</code>, <code>_printed</code> or <code>command</code> text for typed values; does not merge sources into one job or node table; does not read NULL as zero or unlimited; does not compare <code>job_id</code> across squeue and scontrol-job for array tasks; never writes to the store.</li>
+</ul>
+</section>
+{% endblock %}
