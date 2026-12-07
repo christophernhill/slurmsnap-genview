@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { key: "usage_raw", label: "usage raw", num: true, table: S }, { key: "share", label: "share of root usage", num: true, fmt: "pct", nullText: "not applicable (depth ≠ 1)" }, { key: "usage_normalized", label: "usage norm", num: true, fmt: "frac", digits: 6, table: S }, { key: "usage_effective", label: "usage effective", num: true, fmt: "frac", digits: 6, table: S },
     { key: "level_fair_share", label: "level FS", num: true, fmt: (v, r) => (r.level_fair_share_unlimited ? SV.fmt.inf() : v == null ? SV.fmt.nul(SV.nullMeans(S, "level_fair_share")) : SV.fmt.frac(v, 3)) }, { key: "users", label: "users", num: true, fmt: "num" }, { key: "users_with_usage", label: "users with usage", num: true, fmt: "num" },
     { key: "pending", label: "pending", num: true, fmt: "num" }, { key: "running", label: "running", num: true, fmt: "num" }, { key: "run_cpu", label: "TRESRunMins cpu", num: true, fmt: "num", nullText: "no cpu item" }, { key: "run_gpu", label: "TRESRunMins gpu", num: true, fmt: "num", nullText: "no gpu item" }, { key: "run_mem", label: "TRESRunMins mem", num: true, fmt: "num", nullText: "no mem item" }] });
+  SV.$("#table-accounts").insertAdjacentHTML("afterend", `<p class="muted small">Configured shares of every account and user, level by level: <a href="shares.html">Association Shares</a>.</p>`);
 
   const wFS = (m.weights || {}).fair_share;
   SV.html("#users-help-body", `
